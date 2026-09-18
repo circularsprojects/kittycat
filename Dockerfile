@@ -7,5 +7,8 @@ FROM debian:bookworm-slim
 COPY --from=builder /app/target/release/kittycat /usr/local/bin/kittycat
 COPY --from=builder /app/web /opt/kittycat/web
 WORKDIR /opt/kittycat
+
+RUN apt update && apt install -y tini
 EXPOSE 8080
-ENTRYPOINT ["kittycat"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["/usr/local/bin/kittycat"]
