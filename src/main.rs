@@ -1,3 +1,5 @@
+pub mod embed;
+
 use log::{error, info};
 use actix_web::{middleware::Logger, App, HttpRequest, HttpResponse, HttpServer, web};
 use actix_files::NamedFile;
@@ -35,10 +37,17 @@ async fn file_handler(req: HttpRequest) -> HttpResponse {
     if path.is_dir() {
         return index().await;
     }
-    let _file = match NamedFile::open(&path) {
-        Ok(file) => return file.into_response(&req),
-        Err(_) => return index().await,
-    };
+    match NamedFile::open(&path) {
+        Ok(file) => {
+            if !req.query_string().contains("raw")
+                && req.headers().get("User-Agent").map_or(false, |ua| ua.to_str().unwrap_or("").contains("Discordbot"))
+            { // i have this if statement awfully formatted like this so i can comment out the above line for easier testing
+                return embed::discord_component_handler(file, req.full_url().to_string()).await
+            }
+            file.into_response(&req)
+        },
+        Err(_) => index().await,
+    }
 }
 
 #[actix_web::main]
