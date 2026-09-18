@@ -6,5 +6,6 @@ services:
       - "8080:8080"
     environment:
       - SERVE_PATH=/data
+      - BASE_URL=https://example.com
     volumes:
       - /path/to/folder:/data

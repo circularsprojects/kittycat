@@ -23,6 +23,8 @@ async fn index() -> HttpResponse {
 async fn file_handler(req: HttpRequest) -> HttpResponse {
     let serve_path = env::var("SERVE_PATH")
         .expect("SERVE_PATH variable must be set.");
+    let base_url = env::var("BASE_URL")
+        .expect("BASE_URL variable must be set.");
     
     let path: PathBuf = PathBuf::from(&serve_path).join(req.path().trim_start_matches('/').replace("%20", " "));
     info!("Received request for path: {}", path.display());
@@ -42,7 +44,7 @@ async fn file_handler(req: HttpRequest) -> HttpResponse {
             if !req.query_string().contains("raw")
                 && req.headers().get("User-Agent").map_or(false, |ua| ua.to_str().unwrap_or("").contains("Discordbot"))
             { // i have this if statement awfully formatted like this so i can comment out the above line for easier testing
-                return embed::discord_component_handler(file, req.full_url().to_string()).await
+                return embed::discord_component_handler(file, format!("{base_url}{}", req.path())).await
             }
             file.into_response(&req)
         },
