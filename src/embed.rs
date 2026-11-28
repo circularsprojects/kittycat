@@ -10,12 +10,30 @@ pub(crate) async fn discord_component_handler(named_file: NamedFile, url: String
     let title = named_file.path().file_name().unwrap_or_default().to_string_lossy();
     let file_size = ByteSize::b(named_file.metadata().size()).to_string();
     let file_type = named_file.content_type().type_();
+    let mut pgp_signed = false;
     let preview: String = match file_type {
         mime::TEXT | mime::APPLICATION => {
             let mut content = String::new();
             match named_file.file().read_to_string(&mut content) {
                 Ok(_) => {
-                    let trimmed = content.lines().take(25).collect::<Vec<_>>().join("\n")
+                    let original_lines = content.lines().count();
+                    let mut lines_buffer = Vec::new();
+                    for line in content.lines() {
+                        if line == "-----BEGIN PGP SIGNATURE-----" {
+                            lines_buffer.push("<PGP signature trimmed. open the original file to view.>");
+                            pgp_signed = true;
+                            break;
+                        }
+                        lines_buffer.push(line);
+                    }
+                    let lines = match original_lines {
+                        ..=25 => format!("{} lines", original_lines),
+                        26.. => format!("{} lines **({} shown)**", original_lines, match lines_buffer.len() {
+                            ..=25 => lines_buffer.len(),
+                            26.. => 25,
+                        }),
+                    };
+                    let trimmed = lines_buffer.into_iter().take(25).collect::<Vec<_>>().join("\n")
                         .replace("\\", "\\\\")
                         .replace("`", "\\`")
                         .replace("\"", "\\\"")
@@ -27,9 +45,9 @@ pub(crate) async fn discord_component_handler(named_file: NamedFile, url: String
                     }},
                     {{
                         "type": 10,
-                        "content": "-# {} lines"
+                        "content": "-# {}"
                     }}
-                    "#, named_file.path().extension().unwrap_or_default().to_string_lossy().into_owned(), trimmed, content.lines().count())
+                    "#, named_file.path().extension().unwrap_or_default().to_string_lossy().into_owned(), trimmed, lines)
                 },
                 Err(e) => {
                     error!("Failed to read file: {}. Error: {}", named_file.path().display(), e);
@@ -79,7 +97,7 @@ pub(crate) async fn discord_component_handler(named_file: NamedFile, url: String
                             "components": [
                                 {{
                                     "type": 10,
-                                    "content": "## {title}"
+                                    "content": "## {}{title}"
                                 }},
                                 {preview},
                                 {{
@@ -106,8 +124,11 @@ pub(crate) async fn discord_component_handler(named_file: NamedFile, url: String
                 <p>ahhh you shouldnt be here. set your user agent back to something normal.</p>
             </body>
         </html>
-        "###
+        "###, match pgp_signed {
+            true => "🔏 ",
+            false => "",
+        }
     );
 
-    HttpResponse::Ok().content_type("text/html").body(response)
+    HttpResponse::Ok().content_type("text/html").body(response.lines().into_iter().map(|s| s.trim().to_string()).collect::<Vec<_>>().join(""))
 }
