@@ -42,7 +42,7 @@ async fn file_handler(req: HttpRequest) -> HttpResponse {
     match NamedFile::open(&path) {
         Ok(file) => {
             if !req.query_string().contains("raw")
-                && req.headers().get("User-Agent").map_or(false, |ua| ua.to_str().unwrap_or("").contains("Discordbot"))
+                && req.headers().get("User-Agent").and_then(|ua| ua.to_str().ok()).unwrap_or_default().contains("Discordbot")
             { // i have this if statement awfully formatted like this so i can comment out the above line for easier testing
                 return embed::discord_component_handler(file, format!("{base_url}{}", req.path())).await
             }

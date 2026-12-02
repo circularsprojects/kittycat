@@ -64,13 +64,13 @@ pub(crate) async fn discord_component_handler(named_file: NamedFile, url: String
                 "items": [
                     {{
                         "media": {{
-                            "url": "{}"
+                            "url": "{url}?raw"
                         }},
                         "description": null,
                         "spoiler": false
                     }}
                 ]
-            }}"#, format!("{}?raw", url))
+            }}"#)
         }
         _ => {
             r#"{
@@ -130,5 +130,5 @@ pub(crate) async fn discord_component_handler(named_file: NamedFile, url: String
         }
     );
 
-    HttpResponse::Ok().content_type("text/html").body(response.lines().into_iter().map(|s| s.trim().to_string()).collect::<Vec<_>>().join(""))
+    HttpResponse::Ok().content_type("text/html").body(response.lines().map(|s| s.trim().to_string()).collect::<Vec<_>>().join(""))
 }
